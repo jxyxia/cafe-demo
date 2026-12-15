@@ -1,133 +1,127 @@
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Star, ChevronLeft, ChevronRight, Quote } from "lucide-react";
-import ScrollReveal from "@/components/common/ScrollReveal";
+import { motion, useReducedMotion } from "framer-motion";
+import { Star } from "lucide-react";
 
-const testimonials = [
+type Review = { name: string; since: string; quote: string; order: string };
+
+const reviews: Review[] = [
   {
-    id: 1,
     name: "Sarah Mitchell",
-    quote: "Aroma Haven is my home away from home. The coffee is exceptional, and the atmosphere is perfect for both work and relaxation.",
-    rating: 5,
-    image: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80",
+    since: "Regular since 2021",
+    quote: "My home away from home. The flat white is the most consistent in the city and nobody rushes you out.",
+    order: "Flat white",
   },
   {
-    id: 2,
-    name: "James Chen",
-    quote: "I've tried coffee shops all over the city, but nothing compares to the attention to detail here. Their espresso is a work of art.",
-    rating: 5,
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80",
+    name: "Kabir Shah",
+    since: "Remote worker",
+    quote: "I've tried every café in the district. The attention to detail here is on another level — the espresso is genuinely art.",
+    order: "Signature espresso",
   },
   {
-    id: 3,
     name: "Emma Rodriguez",
-    quote: "The pastries are fresh, the staff is friendly, and the ambiance makes every visit special. This is what a cafe should be.",
-    rating: 5,
-    image: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&q=80",
+    since: "Weekend brunch",
+    quote: "The almond croissant is still warm at 9am. Staff remember your name by the second visit.",
+    order: "Almond croissant",
   },
   {
-    id: 4,
     name: "Michael Thompson",
-    quote: "From the perfectly pulled shots to the cozy seating, every detail has been thoughtfully considered. A true gem in our neighborhood.",
-    rating: 5,
-    image: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&q=80",
+    since: "Neighbour",
+    quote: "Every detail is considered, from the cups to the playlist. A proper gem in the neighbourhood.",
+    order: "Cold brew",
+  },
+  {
+    name: "Priya Nair",
+    since: "Matcha convert",
+    quote: "Finally a matcha that isn't a sugar bomb. Whisked to order, and you can taste the difference.",
+    order: "Ceremonial matcha",
+  },
+  {
+    name: "Arjun Mehta",
+    since: "Bean subscriber",
+    quote: "I buy their Tuesday roast every week. Bright, fresh, and they'll tell you exactly how to brew it.",
+    order: "Ethiopia beans",
   },
 ];
 
-export default function TestimonialsSection() {
-  const [current, setCurrent] = useState(0);
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2);
+}
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % testimonials.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const prev = () => setCurrent((c) => (c - 1 + testimonials.length) % testimonials.length);
-  const next = () => setCurrent((c) => (c + 1) % testimonials.length);
-
+function Card({ r }: { r: Review }) {
   return (
-    <section className="py-24 md:py-32 bg-warm-charcoal relative overflow-hidden">
-      {/* Decorative Elements */}
-      <div className="absolute top-0 left-0 w-64 h-64 bg-caramel/10 rounded-full blur-3xl" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-terracotta/10 rounded-full blur-3xl" />
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <ScrollReveal>
-          <div className="text-center mb-12">
-            <p className="font-body text-caramel text-sm tracking-[0.3em] uppercase mb-4">
-              What People Say
-            </p>
-            <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-cream">
-              Guest Experiences
-            </h2>
-          </div>
-        </ScrollReveal>
-
-        <div className="relative">
-          <Quote className="absolute -top-4 left-0 h-16 w-16 text-caramel/20" />
-          
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={current}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.5 }}
-              className="text-center py-8"
-            >
-              <img
-                src={testimonials[current].image}
-                alt={testimonials[current].name}
-                className="w-20 h-20 rounded-full object-cover mx-auto mb-6 border-4 border-caramel/30"
-              />
-              
-              <div className="flex justify-center gap-1 mb-6">
-                {[...Array(testimonials[current].rating)].map((_, i) => (
-                  <Star key={i} className="h-5 w-5 fill-caramel text-caramel" />
-                ))}
-              </div>
-
-              <p className="font-display text-xl md:text-2xl text-cream leading-relaxed mb-6 italic">
-                "{testimonials[current].quote}"
-              </p>
-
-              <p className="font-body text-caramel font-semibold">
-                {testimonials[current].name}
-              </p>
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Navigation */}
-          <div className="flex justify-center items-center gap-4 mt-8">
-            <button
-              onClick={prev}
-              className="w-10 h-10 rounded-full border border-cream/30 flex items-center justify-center text-cream hover:bg-cream/10 transition-colors"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-
-            <div className="flex gap-2">
-              {testimonials.map((_, index) => (
-                <button
-                  key={index}
-                  onClick={() => setCurrent(index)}
-                  className={`w-2 h-2 rounded-full transition-all ${
-                    index === current ? "bg-caramel w-6" : "bg-cream/30"
-                  }`}
-                />
-              ))}
-            </div>
-
-            <button
-              onClick={next}
-              className="w-10 h-10 rounded-full border border-cream/30 flex items-center justify-center text-cream hover:bg-cream/10 transition-colors"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
+    <figure className="flex w-[19rem] shrink-0 flex-col justify-between rounded-3xl border border-cream/10 bg-cream/[0.04] p-7 sm:w-[24rem]">
+      <div>
+        <div className="mb-5 flex gap-1" aria-label="5 out of 5 stars">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Star key={i} className="h-3.5 w-3.5 fill-caramel text-caramel" />
+          ))}
         </div>
+        <blockquote className="font-display text-xl font-light leading-snug text-cream sm:text-[1.35rem]">
+          “{r.quote}”
+        </blockquote>
+      </div>
+      <figcaption className="mt-8 flex items-center gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-caramel/15 font-body text-xs font-bold text-caramel">
+          {initials(r.name)}
+        </span>
+        <span className="font-body text-sm">
+          <span className="block font-semibold text-cream">{r.name}</span>
+          <span className="block text-cream/45">
+            {r.since} · orders the {r.order.toLowerCase()}
+          </span>
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Row({ items, reverse, still }: { items: Review[]; reverse?: boolean; still: boolean }) {
+  return (
+    <div className="review-row group flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
+      <div
+        className={`flex w-max gap-5 pr-5 ${still ? "" : reverse ? "review-marquee-rev" : "review-marquee"} group-hover:[animation-play-state:paused]`}
+      >
+        {[...items, ...items].map((r, i) => (
+          <div key={i} aria-hidden={i >= items.length}>
+            <Card r={r} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function TestimonialsSection() {
+  const still = useReducedMotion() ?? false;
+  return (
+    <section data-nav="dark" className="hero-grain relative overflow-hidden bg-[#140b07] py-24 text-cream md:py-32">
+      <div className="mx-auto mb-14 flex max-w-7xl flex-col gap-6 px-5 sm:px-8 lg:flex-row lg:items-end lg:justify-between">
+        <motion.div
+          initial={still ? false : { opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.7 }}
+        >
+          <p className="mb-4 flex items-center gap-3 font-body text-[11px] font-semibold uppercase tracking-[0.32em] text-caramel">
+            <span className="h-px w-10 bg-caramel/70" />
+            From the regulars
+          </p>
+          <h2 className="font-display text-4xl font-light leading-[0.98] tracking-[-0.02em] sm:text-6xl">
+            People come for the coffee.
+            <br />
+            <em className="text-caramel">They stay for the room.</em>
+          </h2>
+        </motion.div>
+        <p className="max-w-xs font-body text-sm leading-relaxed text-cream/55">
+          A few words from the people who keep our corner busy. Hover a card to pause.
+        </p>
+      </div>
+      <div className="flex flex-col gap-5">
+        <Row items={reviews.slice(0, 3)} still={still} />
+        <Row items={reviews.slice(3)} reverse still={still} />
       </div>
     </section>
   );

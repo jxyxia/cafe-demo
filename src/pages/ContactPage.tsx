@@ -1,311 +1,471 @@
-import { useState } from "react";
+import { Suspense, lazy, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
+import { CalendarPlus, Check, Mail, MapPin, Minus, Phone, Plus } from "lucide-react";
 import Layout from "@/components/layout/Layout";
-import ScrollReveal from "@/components/common/ScrollReveal";
-import { motion } from "framer-motion";
-import { MapPin, Phone, Mail, Clock, Send, CheckCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import PageHeader, { words } from "@/components/common/PageHeader";
+import { HOURS, HOURS_ROWS, SITE } from "@/data/site";
+import { hasWebGL } from "@/lib/device";
 
-export default function ContactPage() {
-  const [formState, setFormState] = useState({
+const VisitScene = lazy(() => import("@/components/home/visit/VisitScene"));
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseDate = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const fmtTime = (mins: number) => {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "am" : "pm"}`;
+};
+
+/** Half-hour slots from opening until an hour before closing; past slots are dropped for today. */
+function slotsFor(dateStr: string) {
+  if (!dateStr) return [];
+  const date = parseDate(dateStr);
+  const [open, close] = HOURS[date.getDay()];
+  const now = new Date();
+  const isToday = isoDate(now) === dateStr;
+  const earliest = isToday ? now.getHours() * 60 + now.getMinutes() + 30 : 0;
+  const out: number[] = [];
+  for (let t = open * 60; t <= (close - 1) * 60; t += 30) if (t >= earliest) out.push(t);
+  return out;
+}
+
+function icsFor(b: Booking) {
+  const d = parseDate(b.date);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(b.time / 60), b.time % 60);
+  const end = new Date(start.getTime() + 90 * 60_000);
+  const stamp = (x: Date) =>
+    `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Aroma Haven//Reservation//EN",
+    "BEGIN:VEVENT",
+    `UID:${Date.now()}@aromahaven`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(end)}`,
+    `SUMMARY:Table for ${b.guests} at ${SITE.name}`,
+    `LOCATION:${SITE.address.join(", ")}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+}
+
+/* ------------------------------------------------------------------ */
+/*  Form                                                               */
+/* ------------------------------------------------------------------ */
+interface Booking {
+  date: string;
+  time: number;
+  guests: number;
+  occasion: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+}
+
+const OCCASIONS = ["Just coffee", "Birthday", "Date", "Work meeting"];
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+  hint,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block font-body text-[11px] font-semibold uppercase tracking-[0.22em] text-espresso/70">
+        {label}
+        {hint && <span className="ml-2 normal-case tracking-normal text-espresso/40">{hint}</span>}
+      </label>
+      {children}
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            id={`${id}-error`}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mt-1.5 font-body text-xs text-terracotta"
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const inputCls = (err?: string) =>
+  `w-full rounded-2xl border bg-white/60 px-4 py-3.5 font-body text-sm text-espresso placeholder:text-espresso/35 transition-colors focus:border-terracotta focus:bg-white focus:outline-none ${
+    err ? "border-terracotta" : "border-espresso/15"
+  }`;
+
+function ReservationForm({ onDone }: { onDone: (b: Booking) => void }) {
+  const today = new Date();
+  const max = new Date(today.getTime() + 60 * 86_400_000);
+  const [b, setB] = useState<Booking>({
+    date: isoDate(today),
+    time: -1,
+    guests: 2,
+    occasion: OCCASIONS[0],
     name: "",
-    email: "",
     phone: "",
-    message: "",
+    email: "",
+    notes: "",
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    if (!formState.name.trim()) newErrors.name = "Name is required";
-    if (!formState.email.trim()) {
-      newErrors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formState.email)) {
-      newErrors.email = "Please enter a valid email";
-    }
-    if (!formState.message.trim()) newErrors.message = "Message is required";
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const [errors, setErrors] = useState<Partial<Record<keyof Booking, string>>>({});
+  const slots = useMemo(() => slotsFor(b.date), [b.date]);
+  const set = <K extends keyof Booking>(k: K, v: Booking[K]) => {
+    setB((p) => ({ ...p, [k]: v }));
+    if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-
-    setIsSubmitting(true);
-    // Simulate form submission
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsSubmitting(false);
-    setIsSubmitted(true);
-    setFormState({ name: "", email: "", phone: "", message: "" });
+  const validate = () => {
+    const e: typeof errors = {};
+    if (!b.date) e.date = "Pick a date.";
+    else if (b.date < isoDate(today)) e.date = "That date has passed.";
+    if (!slots.includes(b.time)) e.time = slots.length ? "Pick a time." : "No tables left that day — try another date.";
+    if (b.name.trim().length < 2) e.name = "Tell us your name.";
+    if (!/^[+\d][\d\s-]{7,}$/.test(b.phone.trim())) e.phone = "Add a phone number so we can confirm.";
+    if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) e.email = "That email doesn't look right.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormState((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: "" }));
-    }
+  const submit = (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (validate()) onDone(b);
+  };
+
+  const err = (k: keyof Booking) => errors[k];
+  const aria = (k: keyof Booking) => ({
+    "aria-invalid": !!err(k),
+    "aria-describedby": err(k) ? `${k}-error` : undefined,
+  });
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-7">
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field id="date" label="Date" error={err("date")}>
+          <input
+            id="date"
+            type="date"
+            value={b.date}
+            min={isoDate(today)}
+            max={isoDate(max)}
+            onChange={(e) => {
+              set("date", e.target.value);
+              set("time", -1);
+            }}
+            className={inputCls(err("date"))}
+            {...aria("date")}
+          />
+        </Field>
+        <Field id="guests" label="Guests" hint={b.guests >= 8 ? "large groups: we'll call you" : undefined}>
+          <div className="flex items-center justify-between rounded-2xl border border-espresso/15 bg-white/60 p-1.5">
+            <button
+              type="button"
+              aria-label="Fewer guests"
+              onClick={() => set("guests", Math.max(1, b.guests - 1))}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-espresso transition-colors hover:bg-espresso hover:text-cream disabled:opacity-30"
+              disabled={b.guests <= 1}
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <output id="guests" aria-live="polite" className="font-display text-2xl text-espresso">
+              {b.guests}
+            </output>
+            <button
+              type="button"
+              aria-label="More guests"
+              onClick={() => set("guests", Math.min(12, b.guests + 1))}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-espresso transition-colors hover:bg-espresso hover:text-cream disabled:opacity-30"
+              disabled={b.guests >= 12}
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </Field>
+      </div>
+
+      <Field id="time" label="Time" error={err("time")}>
+        <div role="radiogroup" aria-labelledby="time" className="flex flex-wrap gap-2" {...aria("time")}>
+          {slots.length ? (
+            slots.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={b.time === t}
+                onClick={() => set("time", t)}
+                className={`rounded-full border px-3.5 py-2 font-body text-xs font-semibold tabular-nums transition-colors ${
+                  b.time === t
+                    ? "border-espresso bg-espresso text-cream"
+                    : "border-espresso/15 text-espresso/75 hover:border-espresso/50"
+                }`}
+              >
+                {fmtTime(t)}
+              </button>
+            ))
+          ) : (
+            <p className="font-body text-sm text-espresso/55">We're fully closed for the rest of that day — pick another date.</p>
+          )}
+        </div>
+      </Field>
+
+      <Field id="occasion" label="Occasion">
+        <div className="flex flex-wrap gap-2">
+          {OCCASIONS.map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={b.occasion === o}
+              onClick={() => set("occasion", o)}
+              className={`rounded-full border px-3.5 py-2 font-body text-xs font-semibold transition-colors ${
+                b.occasion === o ? "border-terracotta bg-terracotta text-cream" : "border-espresso/15 text-espresso/75 hover:border-espresso/50"
+              }`}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+      </Field>
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field id="name" label="Name" error={err("name")}>
+          <input
+            id="name"
+            autoComplete="name"
+            value={b.name}
+            onChange={(e) => set("name", e.target.value)}
+            placeholder="Your name"
+            className={inputCls(err("name"))}
+            {...aria("name")}
+          />
+        </Field>
+        <Field id="phone" label="Phone" error={err("phone")}>
+          <input
+            id="phone"
+            type="tel"
+            autoComplete="tel"
+            value={b.phone}
+            onChange={(e) => set("phone", e.target.value)}
+            placeholder="+91 …"
+            className={inputCls(err("phone"))}
+            {...aria("phone")}
+          />
+        </Field>
+      </div>
+
+      <Field id="email" label="Email" hint="optional" error={err("email")}>
+        <input
+          id="email"
+          type="email"
+          autoComplete="email"
+          value={b.email}
+          onChange={(e) => set("email", e.target.value)}
+          placeholder="you@example.com"
+          className={inputCls(err("email"))}
+          {...aria("email")}
+        />
+      </Field>
+
+      <Field id="notes" label="Anything we should know?" hint="optional">
+        <textarea
+          id="notes"
+          rows={3}
+          value={b.notes}
+          onChange={(e) => set("notes", e.target.value)}
+          placeholder="High chair, allergies, a window seat…"
+          className={`${inputCls()} resize-none`}
+        />
+      </Field>
+
+      <button
+        type="submit"
+        className="w-full rounded-full bg-espresso px-6 py-4 font-body text-sm font-semibold text-cream transition-colors hover:bg-terracotta"
+      >
+        Request this table
+      </button>
+    </form>
+  );
+}
+
+function Confirmation({ b, onReset }: { b: Booking; onReset: () => void }) {
+  const still = useReducedMotion() ?? false;
+  const when = `${parseDate(b.date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} at ${fmtTime(b.time)}`;
+  const message = [
+    `Hi ${SITE.name}! I'd like to book a table.`,
+    `• ${when}`,
+    `• ${b.guests} ${b.guests === 1 ? "guest" : "guests"}${b.occasion !== OCCASIONS[0] ? ` (${b.occasion.toLowerCase()})` : ""}`,
+    `• Name: ${b.name.trim()} · ${b.phone.trim()}`,
+    b.notes.trim() ? `• Notes: ${b.notes.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const downloadIcs = () => {
+    const url = URL.createObjectURL(new Blob([icsFor(b)], { type: "text/calendar" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "aroma-haven-reservation.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
+    <motion.div initial={still ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+      <motion.div
+        initial={still ? false : { scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.1 }}
+        className="mb-7 flex h-16 w-16 items-center justify-center rounded-full bg-[#6f7d4a] text-cream"
+      >
+        <Check className="h-8 w-8" />
+      </motion.div>
+      <h3 className="font-display text-4xl font-light tracking-[-0.02em] text-espresso">
+        Almost there, {b.name.trim().split(" ")[0]}.
+      </h3>
+      <p className="mt-3 max-w-md font-body text-base leading-relaxed text-warm-charcoal">
+        Send this to us on WhatsApp and we'll hold the table and confirm within the hour.
+      </p>
+      <dl className="mt-8 divide-y divide-espresso/10 rounded-3xl border border-espresso/10 bg-white/60 font-body text-sm">
+        {[
+          ["When", when],
+          ["Guests", String(b.guests)],
+          ["Occasion", b.occasion],
+          ["Contact", `${b.phone.trim()}${b.email ? ` · ${b.email}` : ""}`],
+          ...(b.notes.trim() ? [["Notes", b.notes.trim()]] : []),
+        ].map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-6 px-5 py-3.5">
+            <dt className="text-espresso/55">{k}</dt>
+            <dd className="text-right font-medium text-espresso">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-8 grid gap-3 sm:grid-cols-2">
+        <a
+          href={`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-6 py-4 font-body text-sm font-semibold text-white transition-colors hover:bg-[#1fb457]"
+        >
+          Send on WhatsApp
+        </a>
+        <button
+          onClick={downloadIcs}
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-espresso/20 px-6 py-4 font-body text-sm font-semibold text-espresso transition-colors hover:border-espresso"
+        >
+          <CalendarPlus className="h-4 w-4" /> Add to calendar
+        </button>
+      </div>
+      <button onClick={onReset} className="mt-6 font-body text-sm text-espresso/60 underline-offset-4 hover:text-terracotta hover:underline">
+        Change the details
+      </button>
+    </motion.div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+export default function ContactPage() {
+  const [done, setDone] = useState<Booking | null>(null);
+  const still = useReducedMotion() ?? false;
+  const [webgl] = useState(hasWebGL);
+  const stage = useRef<HTMLDivElement>(null);
+  const near = useInView(stage, { margin: "20% 0px 20% 0px" });
+  const day = new Date().getDay();
+
+  return (
     <Layout>
-      {/* Hero */}
-      <section className="relative pt-32 pb-20 bg-espresso overflow-hidden">
-        <div className="absolute inset-0 opacity-30">
-          <img
-            src="https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=1920&q=80"
-            alt="Contact background"
-            className="w-full h-full object-cover"
-          />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="font-body text-caramel text-sm tracking-[0.3em] uppercase mb-4"
-          >
-            Get In Touch
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-cream"
-          >
-            We'd Love to<br />Hear From You
-          </motion.h1>
-        </div>
-      </section>
+      <PageHeader
+        eyebrow="Reservations & contact"
+        title={[words("Save us"), words("a *seat.*")]}
+        intro="Walk-ins are always welcome, but weekend mornings fill up fast. Book a table below, or just drop us a line."
+      />
 
-      {/* Contact Content */}
-      <section className="py-16 md:py-24 bg-cream">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
-            {/* Contact Form */}
-            <ScrollReveal>
-              <div className="bg-white rounded-2xl p-8 md:p-10 shadow-sm">
-                <h2 className="font-display text-2xl md:text-3xl font-semibold text-espresso mb-2">
-                  Send Us a Message
-                </h2>
-                <p className="font-body text-warm-charcoal/70 mb-8">
-                  Have a question or feedback? We'd love to hear from you.
-                </p>
+      <section data-nav="light" className="bg-[#f3ebdf] py-20 md:py-28">
+        <div className="mx-auto grid max-w-7xl gap-14 px-5 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
+          <div>
+            <p className="mb-8 flex items-center gap-3 font-body text-[11px] font-semibold uppercase tracking-[0.32em] text-terracotta">
+              <span className="h-px w-10 bg-terracotta/60" />
+              Book a table
+            </p>
+            <AnimatePresence mode="wait">
+              {done ? (
+                <Confirmation key="done" b={done} onReset={() => setDone(null)} />
+              ) : (
+                <motion.div key="form" exit={{ opacity: 0, y: -12 }}>
+                  <ReservationForm onDone={setDone} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
-                {isSubmitted ? (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-center py-12"
-                  >
-                    <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
-                      <CheckCircle className="h-8 w-8 text-green-600" />
-                    </div>
-                    <h3 className="font-display text-xl font-semibold text-espresso mb-2">
-                      Message Sent!
-                    </h3>
-                    <p className="font-body text-warm-charcoal/70 mb-6">
-                      Thank you for reaching out. We'll get back to you within 24 hours.
-                    </p>
-                    <Button
-                      onClick={() => setIsSubmitted(false)}
-                      variant="outline"
-                      className="border-espresso text-espresso hover:bg-espresso/5 font-body font-semibold rounded-full"
-                    >
-                      Send Another Message
-                    </Button>
-                  </motion.div>
-                ) : (
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                    <div>
-                      <label className="block font-body text-sm font-medium text-espresso mb-2">
-                        Full Name *
-                      </label>
-                      <Input
-                        name="name"
-                        value={formState.name}
-                        onChange={handleChange}
-                        placeholder="Your name"
-                        className={`bg-cream border-warm-charcoal/20 rounded-lg ${
-                          errors.name ? "border-red-500" : ""
-                        }`}
-                      />
-                      {errors.name && (
-                        <p className="text-red-500 text-sm mt-1">{errors.name}</p>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <label className="block font-body text-sm font-medium text-espresso mb-2">
-                          Email *
-                        </label>
-                        <Input
-                          name="email"
-                          type="email"
-                          value={formState.email}
-                          onChange={handleChange}
-                          placeholder="your@email.com"
-                          className={`bg-cream border-warm-charcoal/20 rounded-lg ${
-                            errors.email ? "border-red-500" : ""
-                          }`}
-                        />
-                        {errors.email && (
-                          <p className="text-red-500 text-sm mt-1">{errors.email}</p>
-                        )}
-                      </div>
-                      <div>
-                        <label className="block font-body text-sm font-medium text-espresso mb-2">
-                          Phone
-                        </label>
-                        <Input
-                          name="phone"
-                          type="tel"
-                          value={formState.phone}
-                          onChange={handleChange}
-                          placeholder="(555) 123-4567"
-                          className="bg-cream border-warm-charcoal/20 rounded-lg"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-body text-sm font-medium text-espresso mb-2">
-                        Message *
-                      </label>
-                      <Textarea
-                        name="message"
-                        value={formState.message}
-                        onChange={handleChange}
-                        placeholder="How can we help you?"
-                        rows={5}
-                        className={`bg-cream border-warm-charcoal/20 rounded-lg resize-none ${
-                          errors.message ? "border-red-500" : ""
-                        }`}
-                      />
-                      {errors.message && (
-                        <p className="text-red-500 text-sm mt-1">{errors.message}</p>
-                      )}
-                    </div>
-
-                    <Button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full bg-terracotta hover:bg-terracotta/90 text-cream font-body font-semibold py-6 rounded-full transition-transform hover:scale-[0.98] disabled:opacity-50"
-                    >
-                      {isSubmitting ? (
-                        "Sending..."
-                      ) : (
-                        <>
-                          Send Message
-                          <Send className="ml-2 h-4 w-4" />
-                        </>
-                      )}
-                    </Button>
-                  </form>
+          <aside className="space-y-6">
+            <div className="overflow-hidden rounded-3xl bg-[#140b07]">
+              <div ref={stage} aria-hidden className="h-[20rem] sm:h-[24rem]">
+                {webgl && near && (
+                  <Suspense fallback={null}>
+                    <VisitScene active={near} animate={!still} />
+                  </Suspense>
                 )}
               </div>
-            </ScrollReveal>
-
-            {/* Contact Info & Map */}
-            <div className="space-y-8">
-              <ScrollReveal delay={0.1}>
-                <div className="bg-white rounded-2xl p-8 shadow-sm">
-                  <h3 className="font-display text-xl font-semibold text-espresso mb-6">
-                    Contact Information
-                  </h3>
-                  <div className="space-y-6">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-terracotta/10 flex items-center justify-center flex-shrink-0">
-                        <MapPin className="h-5 w-5 text-terracotta" />
-                      </div>
-                      <div>
-                        <h4 className="font-body font-semibold text-espresso mb-1">
-                          Address
-                        </h4>
-                        <p className="font-body text-warm-charcoal/70">
-                          123 Brew Street<br />
-                          Coffee District, CA 90210
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-terracotta/10 flex items-center justify-center flex-shrink-0">
-                        <Phone className="h-5 w-5 text-terracotta" />
-                      </div>
-                      <div>
-                        <h4 className="font-body font-semibold text-espresso mb-1">
-                          Phone
-                        </h4>
-                        <a
-                          href="tel:+15551234567"
-                          className="font-body text-warm-charcoal/70 hover:text-terracotta transition-colors"
-                        >
-                          (555) 123-4567
-                        </a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-terracotta/10 flex items-center justify-center flex-shrink-0">
-                        <Mail className="h-5 w-5 text-terracotta" />
-                      </div>
-                      <div>
-                        <h4 className="font-body font-semibold text-espresso mb-1">
-                          Email
-                        </h4>
-                        <a
-                          href="mailto:hello@aromahaven.com"
-                          className="font-body text-warm-charcoal/70 hover:text-terracotta transition-colors"
-                        >
-                          hello@aromahaven.com
-                        </a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-full bg-terracotta/10 flex items-center justify-center flex-shrink-0">
-                        <Clock className="h-5 w-5 text-terracotta" />
-                      </div>
-                      <div>
-                        <h4 className="font-body font-semibold text-espresso mb-1">
-                          Hours
-                        </h4>
-                        <div className="font-body text-warm-charcoal/70 text-sm space-y-1">
-                          <p>Monday - Friday: 7:00 AM - 8:00 PM</p>
-                          <p>Saturday - Sunday: 8:00 AM - 9:00 PM</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </ScrollReveal>
-
-              {/* Map */}
-              <ScrollReveal delay={0.2}>
-                <div className="bg-white rounded-2xl overflow-hidden shadow-sm">
-                  <div className="aspect-video w-full">
-                    <iframe
-                      src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3305.7152203584424!2d-118.38755968478288!3d34.05323698060701!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x80c2b93d5b5c9f3f%3A0x2b0c8f3b3b5b5c5c!2sBeverly%20Hills%2C%20CA%2090210!5e0!3m2!1sen!2sus!4v1620000000000!5m2!1sen!2sus"
-                      width="100%"
-                      height="100%"
-                      style={{ border: 0 }}
-                      allowFullScreen
-                      loading="lazy"
-                      referrerPolicy="no-referrer-when-downgrade"
-                      title="Aroma Haven Location"
-                    />
-                  </div>
-                </div>
-              </ScrollReveal>
+              <div className="border-t border-cream/10 p-6 text-cream">
+                <p className="flex gap-3 font-body text-sm">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
+                  <span>
+                    {SITE.address.join(", ")}
+                    <span className="block text-cream/50">Look for the orange awning.</span>
+                  </span>
+                </p>
+              </div>
             </div>
-          </div>
+
+            <div className="grid gap-6 rounded-3xl border border-espresso/10 bg-white/50 p-7 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <div>
+                <p className="mb-3 font-body text-[10px] uppercase tracking-[0.28em] text-espresso/50">Hours</p>
+                <dl className="space-y-2 font-body text-sm">
+                  {HOURS_ROWS.map((r) => (
+                    <div key={r.label} className={r.days.includes(day) ? "text-espresso" : "text-espresso/55"}>
+                      <dt className="font-semibold">{r.label}</dt>
+                      <dd>{r.hours}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <div>
+                <p className="mb-3 font-body text-[10px] uppercase tracking-[0.28em] text-espresso/50">Say hello</p>
+                <ul className="space-y-2 font-body text-sm">
+                  <li>
+                    <a href={SITE.phone.href} className="flex items-center gap-2 text-espresso hover:text-terracotta">
+                      <Phone className="h-4 w-4 text-terracotta" /> {SITE.phone.display}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={`mailto:${SITE.email}`} className="flex items-center gap-2 text-espresso hover:text-terracotta">
+                      <Mail className="h-4 w-4 text-terracotta" /> {SITE.email}
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
     </Layout>

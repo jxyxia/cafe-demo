@@ -1,30 +1,29 @@
-# React + TypeScript + Vite
+# Aroma Haven
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Demo website for a fictional small-batch café and roastery, built to showcase interactive 3D web design.
 
-Currently, two official plugins are available:
+**Live:** https://aroma-haven-alpha.vercel.app
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## What's inside
 
-## Expanding the ESLint configuration
+- **Home:** a real-time 3D hero (cup, steam, floating beans), then a scroll-driven story that goes from origin (dotted globe) to roast (a bean that browns as you scroll) to brew (the camera dives into the latte). After that come a 3D signature-drinks switcher, a review marquee, a draggable photo strip and a 3D city map with live opening hours.
+- **Menu:** category filter and a detail panel with 3D drinks.
+- **About:** scroll-filled timeline, values, team, sustainability.
+- **Gallery:** filterable masonry grid with a swipeable full-screen viewer.
+- **Contact:** reservation form with real opening-hour slots, validation, a WhatsApp hand-off and an `.ics` calendar download.
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+Phones get lighter 3D scenes, people with "reduce motion" turned on get still versions, and browsers without WebGL get images instead. 3D scenes load in separate chunks and pause when off-screen.
 
-- Configure the top-level `parserOptions` property like this:
+## Stack
 
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-  },
-}
+React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, three.js with React Three Fiber and drei.
+
+## Develop
+
+```bash
+npm install
+npm run dev
+npm run build   # type-checks, then builds to dist/
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+Café details (address, phone, hours) live in `src/data/site.ts`, the menu in `src/data/menu.ts` and gallery photos in `src/data/gallery.ts`. All contact details are placeholders.

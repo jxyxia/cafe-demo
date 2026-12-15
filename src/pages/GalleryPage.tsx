@@ -1,304 +1,221 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Layout from "@/components/layout/Layout";
-import ScrollReveal from "@/components/common/ScrollReveal";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import PageHeader, { words } from "@/components/common/PageHeader";
+import { galleryCategories, photos, type Photo } from "@/data/gallery";
 
-const categories = [
-  { id: "all", name: "All" },
-  { id: "interior", name: "Interior" },
-  { id: "coffee", name: "Coffee Art" },
-  { id: "food", name: "Food" },
-  { id: "community", name: "Community" },
-];
+const thumb = (src: string) => src.replace("w=1200", "w=700");
 
-const galleryImages = [
-  {
-    id: 1,
-    src: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&q=80",
-    category: "interior",
-    alt: "Cafe interior with warm lighting",
-    span: "col-span-2 row-span-2",
-  },
-  {
-    id: 2,
-    src: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600&q=80",
-    category: "coffee",
-    alt: "Latte art heart",
-  },
-  {
-    id: 3,
-    src: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&q=80",
-    category: "coffee",
-    alt: "Coffee cup on table",
-  },
-  {
-    id: 4,
-    src: "https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?w=800&q=80",
-    category: "interior",
-    alt: "Cozy seating area",
-    span: "col-span-2",
-  },
-  {
-    id: 5,
-    src: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=600&q=80",
-    category: "food",
-    alt: "Fresh croissants",
-  },
-  {
-    id: 6,
-    src: "https://images.unsplash.com/photo-1525193612562-0ec53b0e5d7c?w=600&q=80",
-    category: "community",
-    alt: "Friends enjoying coffee",
-  },
-  {
-    id: 7,
-    src: "https://images.unsplash.com/photo-1447933601403-0c6688de566e?w=600&q=80",
-    category: "coffee",
-    alt: "Coffee beans close-up",
-  },
-  {
-    id: 8,
-    src: "https://images.unsplash.com/photo-1541519227354-08fa5d50c44d?w=800&q=80",
-    category: "food",
-    alt: "Avocado toast",
-    span: "col-span-2 row-span-2",
-  },
-  {
-    id: 9,
-    src: "https://images.unsplash.com/photo-1504630083234-14187a9df0f5?w=600&q=80",
-    category: "interior",
-    alt: "Coffee bar detail",
-  },
-  {
-    id: 10,
-    src: "https://images.unsplash.com/photo-1517705008128-361805f42e86?w=600&q=80",
-    category: "community",
-    alt: "Barista serving customer",
-  },
-  {
-    id: 11,
-    src: "https://images.unsplash.com/photo-1442512595331-e89e73853f31?w=600&q=80",
-    category: "coffee",
-    alt: "Pour over coffee",
-  },
-  {
-    id: 12,
-    src: "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=600&q=80",
-    category: "food",
-    alt: "Açaí bowl",
-  },
-  {
-    id: 13,
-    src: "https://images.unsplash.com/photo-1485808191679-5f86510681a2?w=600&q=80",
-    category: "interior",
-    alt: "Menu board",
-  },
-  {
-    id: 14,
-    src: "https://images.unsplash.com/photo-1529892485617-25f63cd7b1e9?w=800&q=80",
-    category: "community",
-    alt: "Community event",
-    span: "col-span-2",
-  },
-  {
-    id: 15,
-    src: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&q=80",
-    category: "coffee",
-    alt: "Espresso shot",
-  },
-];
-
-function Lightbox({
-  images,
-  currentIndex,
+/* ------------------------------------------------------------------ */
+/*  Full-screen viewer                                                 */
+/* ------------------------------------------------------------------ */
+function Viewer({
+  list,
+  index,
+  onIndex,
   onClose,
-  onPrev,
-  onNext,
 }: {
-  images: typeof galleryImages;
-  currentIndex: number;
+  list: Photo[];
+  index: number | null;
+  onIndex: (i: number) => void;
   onClose: () => void;
-  onPrev: () => void;
-  onNext: () => void;
 }) {
-  const current = images[currentIndex];
+  const still = useReducedMotion() ?? false;
+  const [dir, setDir] = useState(0);
+  const open = index !== null;
+
+  const go = useCallback(
+    (d: number) => {
+      if (index === null) return;
+      setDir(d);
+      onIndex((index + d + list.length) % list.length);
+    },
+    [index, list.length, onIndex],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") go(1);
+      if (e.key === "ArrowLeft") go(-1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open, go]);
+
+  const photo = index !== null ? list[index] : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-espresso/95 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <button
-        onClick={onClose}
-        className="absolute top-6 right-6 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-cream transition-colors z-10"
-      >
-        <X className="h-6 w-6" />
-      </button>
+    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <AnimatePresence>
+        {photo && (
+          <Dialog.Portal forceMount>
+            <Dialog.Overlay asChild forceMount>
+              <motion.div
+                className="fixed inset-0 z-[90] bg-[#0b0604]/95"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              />
+            </Dialog.Overlay>
+            <Dialog.Content asChild forceMount aria-describedby={undefined}>
+              <motion.div
+                className="fixed inset-0 z-[100] flex flex-col text-cream focus:outline-none"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                <div className="flex items-center justify-between px-5 py-5 sm:px-8">
+                  <p className="font-body text-xs uppercase tracking-[0.28em] text-cream/55">
+                    <span className="tabular-nums text-caramel">
+                      {String(index! + 1).padStart(2, "0")} / {String(list.length).padStart(2, "0")}
+                    </span>
+                  </p>
+                  <Dialog.Close
+                    aria-label="Close"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-cream/15 transition-colors hover:border-caramel hover:text-caramel"
+                  >
+                    <X className="h-5 w-5" />
+                  </Dialog.Close>
+                </div>
 
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onPrev();
-        }}
-        className="absolute left-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-cream transition-colors z-10"
-      >
-        <ChevronLeft className="h-6 w-6" />
-      </button>
+                <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 sm:px-20">
+                  <AnimatePresence initial={false} custom={dir} mode="popLayout">
+                    <motion.img
+                      key={photo.src}
+                      src={photo.src}
+                      alt={photo.alt}
+                      custom={dir}
+                      initial={still ? { opacity: 0 } : { opacity: 0, x: dir * 120 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={still ? { opacity: 0 } : { opacity: 0, x: dir * -120 }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                      drag="x"
+                      dragConstraints={{ left: 0, right: 0 }}
+                      dragElastic={0.6}
+                      onDragEnd={(_, info) => {
+                        if (info.offset.x < -80) go(1);
+                        else if (info.offset.x > 80) go(-1);
+                      }}
+                      draggable={false}
+                      className="max-h-[72vh] max-w-full cursor-grab rounded-2xl object-contain active:cursor-grabbing"
+                    />
+                  </AnimatePresence>
+                  <button
+                    onClick={() => go(-1)}
+                    aria-label="Previous photo"
+                    className="absolute left-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-cream/15 transition-colors hover:border-caramel hover:text-caramel sm:flex"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={() => go(1)}
+                    aria-label="Next photo"
+                    className="absolute right-4 top-1/2 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-cream/15 transition-colors hover:border-caramel hover:text-caramel sm:flex"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </div>
 
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onNext();
-        }}
-        className="absolute right-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-cream transition-colors z-10"
-      >
-        <ChevronRight className="h-6 w-6" />
-      </button>
-
-      <motion.img
-        key={current.id}
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.9 }}
-        src={current.src}
-        alt={current.alt}
-        className="max-w-full max-h-[85vh] object-contain rounded-lg"
-        onClick={(e) => e.stopPropagation()}
-      />
-
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-cream/70 font-body text-sm">
-        {currentIndex + 1} / {images.length}
-      </div>
-    </motion.div>
+                <div className="px-5 py-6 text-center sm:px-8">
+                  <Dialog.Title className="font-display text-2xl font-light">{photo.alt}</Dialog.Title>
+                  <p className="mt-1 font-body text-xs uppercase tracking-[0.24em] text-cream/45">
+                    {galleryCategories.find((c) => c.id === photo.category)?.name} · swipe or use ← →
+                  </p>
+                </div>
+              </motion.div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
   );
 }
 
+/* ------------------------------------------------------------------ */
 export default function GalleryPage() {
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-
-  const filteredImages =
-    activeCategory === "all"
-      ? galleryImages
-      : galleryImages.filter((img) => img.category === activeCategory);
-
-  const openLightbox = (index: number) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
-  const prevImage = () =>
-    setLightboxIndex((i) =>
-      i !== null ? (i - 1 + filteredImages.length) % filteredImages.length : null
-    );
-  const nextImage = () =>
-    setLightboxIndex((i) =>
-      i !== null ? (i + 1) % filteredImages.length : null
-    );
+  const [active, setActive] = useState("all");
+  const [open, setOpen] = useState<number | null>(null);
+  const list = useMemo(() => (active === "all" ? photos : photos.filter((p) => p.category === active)), [active]);
 
   return (
     <Layout>
-      {/* Hero */}
-      <section className="relative pt-32 pb-20 bg-espresso overflow-hidden">
-        <div className="absolute inset-0 opacity-30">
-          <img
-            src="https://images.unsplash.com/photo-1497935586351-b67a49e012bf?w=1920&q=80"
-            alt="Gallery background"
-            className="w-full h-full object-cover"
-          />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="font-body text-caramel text-sm tracking-[0.3em] uppercase mb-4"
-          >
-            Our Gallery
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-cream"
-          >
-            Moments Captured
-          </motion.h1>
-        </div>
-      </section>
+      <PageHeader
+        eyebrow="Gallery"
+        title={[words("Small *moments,*"), words("good light.")]}
+        intro="The room, the cups and the people who fill them. Tap any photo to see it full screen."
+      />
 
-      {/* Gallery Content */}
-      <section className="py-16 md:py-24 bg-cream">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Category Filters */}
-          <ScrollReveal>
-            <div className="flex flex-wrap justify-center gap-3 mb-12">
-              {categories.map((category) => (
+      <section data-nav="light" className="bg-[#f3ebdf] pb-28">
+        <div className="sticky top-20 z-30 border-b border-espresso/10 bg-[#f3ebdf]/90 backdrop-blur-md">
+          <LayoutGroup>
+            <div
+              role="tablist"
+              aria-label="Photo categories"
+              className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-5 py-3 [scrollbar-width:none] sm:px-8"
+            >
+              {galleryCategories.map((c) => (
                 <button
-                  key={category.id}
-                  onClick={() => setActiveCategory(category.id)}
-                  className={`font-body font-semibold px-6 py-2.5 rounded-full transition-all ${
-                    activeCategory === category.id
-                      ? "bg-terracotta text-cream"
-                      : "bg-white text-warm-charcoal hover:bg-espresso/5 border border-warm-charcoal/20"
+                  key={c.id}
+                  role="tab"
+                  aria-selected={active === c.id}
+                  onClick={() => setActive(c.id)}
+                  className={`relative shrink-0 rounded-full px-4 py-2 font-body text-sm font-semibold transition-colors ${
+                    active === c.id ? "text-cream" : "text-espresso/60 hover:text-espresso"
                   }`}
                 >
-                  {category.name}
+                  {active === c.id && (
+                    <motion.span
+                      layoutId="gallery-pill"
+                      className="absolute inset-0 rounded-full bg-espresso"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative">{c.name}</span>
                 </button>
               ))}
             </div>
-          </ScrollReveal>
-
-          {/* Masonry Grid */}
-          <motion.div layout className="columns-1 sm:columns-2 lg:columns-3 gap-4 space-y-4">
-            <AnimatePresence mode="popLayout">
-              {filteredImages.map((image, index) => (
-                <motion.div
-                  key={image.id}
-                  layout
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
-                  className="break-inside-avoid"
-                >
-                  <motion.div
-                    whileHover={{ scale: 1.02 }}
-                    className="group relative rounded-xl overflow-hidden cursor-pointer"
-                    onClick={() => openLightbox(index)}
-                  >
-                    <img
-                      src={image.src}
-                      alt={image.alt}
-                      className="w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                    <div className="absolute inset-0 bg-espresso/0 group-hover:bg-espresso/40 transition-all duration-300 flex items-center justify-center">
-                      <div className="opacity-0 group-hover:opacity-100 transition-opacity text-center">
-                        <p className="font-body text-cream text-sm uppercase tracking-wider">
-                          {image.category}
-                        </p>
-                      </div>
-                    </div>
-                  </motion.div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </motion.div>
+          </LayoutGroup>
         </div>
+
+        <motion.div layout className="mx-auto max-w-7xl columns-2 gap-4 px-5 pt-12 sm:px-8 md:columns-3 md:gap-5 lg:columns-4">
+          <AnimatePresence mode="popLayout">
+            {list.map((p, i) => (
+              <motion.button
+                key={p.src}
+                layout
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.4 }}
+                onClick={() => setOpen(i)}
+                className="group relative mb-4 block w-full overflow-hidden rounded-2xl md:mb-5"
+                aria-label={`View photo: ${p.alt}`}
+              >
+                <img
+                  src={thumb(p.src)}
+                  alt={p.alt}
+                  loading="lazy"
+                  className={`w-full object-cover transition-transform duration-700 group-hover:scale-105 ${
+                    i % 5 === 0 ? "aspect-[3/4]" : i % 3 === 0 ? "aspect-[4/5]" : "aspect-[4/3]"
+                  }`}
+                />
+                <span className="absolute inset-0 bg-gradient-to-t from-[#140b07]/70 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+                <span className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-4 text-left opacity-0 transition-all duration-500 group-hover:opacity-100">
+                  <span className="font-display text-lg text-cream">{p.alt}</span>
+                  <span className="rounded-full bg-cream/90 px-3 py-1 font-body text-[10px] font-bold uppercase tracking-[0.2em] text-espresso">
+                    View
+                  </span>
+                </span>
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </motion.div>
       </section>
 
-      {/* Lightbox */}
-      <AnimatePresence>
-        {lightboxIndex !== null && (
-          <Lightbox
-            images={filteredImages}
-            currentIndex={lightboxIndex}
-            onClose={closeLightbox}
-            onPrev={prevImage}
-            onNext={nextImage}
-          />
-        )}
-      </AnimatePresence>
+      <Viewer list={list} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
     </Layout>
   );
 }

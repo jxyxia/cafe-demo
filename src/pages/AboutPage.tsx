@@ -1,320 +1,278 @@
-import Layout from "@/components/layout/Layout";
-import ScrollReveal from "@/components/common/ScrollReveal";
-import { motion } from "framer-motion";
-import { Leaf, Heart, Coffee, Users } from "lucide-react";
+import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
+import Layout from "@/components/layout/Layout";
+import PageHeader, { words } from "@/components/common/PageHeader";
 
-const team = [
+const milestones = [
   {
-    name: "Maria Santos",
-    role: "Founder & Head Roaster",
-    image: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80",
-    bio: "Third-generation coffee grower from Colombia who brought her family's passion to our cups.",
+    year: "2017",
+    title: "A roaster in the garage",
+    text: "Maria starts roasting half-kilo batches on a borrowed machine, testing beans from her family's farm in Huila on anyone who'll drink them.",
   },
   {
-    name: "James Chen",
-    role: "Head Chef",
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80",
-    bio: "Culinary school graduate with a love for farm-to-table cooking and seasonal ingredients.",
+    year: "2019",
+    title: "Doors open on Brew Street",
+    text: "Eight tables, one espresso machine and a pastry case. The almond croissant sells out by ten on day one.",
   },
   {
-    name: "Emma Wilson",
-    role: "Head Barista",
-    image: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400&q=80",
-    bio: "Award-winning barista with expertise in latte art and alternative brewing methods.",
+    year: "2021",
+    title: "Our own drum roaster",
+    text: "A 12-kilo roaster moves into the back room. Tuesdays become roast day — the whole street smells of it.",
+  },
+  {
+    year: "2023",
+    title: "Direct trade, three origins",
+    text: "We start buying straight from farms in Ethiopia, Colombia and Sumatra, paying above Fairtrade minimums.",
+  },
+  {
+    year: "Today",
+    title: "Still pouring by hand",
+    text: "A bean subscription, a kitchen led by James, and the same rule as day one: no cup leaves the bar unless we'd drink it.",
   },
 ];
 
 const values = [
+  { title: "Quality first", text: "We taste every roast before it reaches the grinder, and pull shots we'd be proud to drink." },
+  { title: "Community focus", text: "More than a café — a gathering place for neighbours, students and the regulars who know our names." },
+  { title: "Sustainability", text: "Compostable cups, local produce and a roaster we keep tuned so it burns as little as possible." },
+  { title: "Everyone welcome", text: "Laptops, prams, first dates, long chats. Pull up a chair — nobody gets rushed out." },
+];
+
+const team = [
   {
-    icon: Coffee,
-    title: "Quality First",
-    description: "We source only the finest beans from sustainable farms around the world.",
+    name: "Maria Santos",
+    role: "Founder & head roaster",
+    image: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=600&q=80",
+    bio: "Third-generation coffee grower from Colombia who brought her family's passion to our cups.",
   },
   {
-    icon: Heart,
-    title: "Community Focus",
-    description: "More than a cafe, we're a gathering place for neighbors and friends.",
+    name: "James Chen",
+    role: "Head chef",
+    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80",
+    bio: "Culinary-school trained, happiest at the market at dawn choosing what goes on the lunch board.",
   },
   {
-    icon: Leaf,
-    title: "Sustainability",
-    description: "From compostable cups to local sourcing, we prioritize our planet.",
-  },
-  {
-    icon: Users,
-    title: "Inclusive Space",
-    description: "Everyone is welcome here. Your story matters to us.",
+    name: "Emma Wilson",
+    role: "Head barista",
+    image: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=600&q=80",
+    bio: "Award-winning barista and latte-art obsessive who'll happily talk you through a pour-over.",
   },
 ];
+
+const commitments = [
+  ["100%", "compostable cups, lids and straws"],
+  ["3", "farms we buy from directly"],
+  ["50 km", "radius for our produce"],
+  ["0", "single-use plastic behind the bar"],
+];
+
+function Eyebrow({ children, dark }: { children: string; dark?: boolean }) {
+  return (
+    <p
+      className={`mb-4 flex items-center gap-3 font-body text-[11px] font-semibold uppercase tracking-[0.32em] ${
+        dark ? "text-caramel" : "text-terracotta"
+      }`}
+    >
+      <span className={`h-px w-10 ${dark ? "bg-caramel/70" : "bg-terracotta/60"}`} />
+      {children}
+    </p>
+  );
+}
+
+function Reveal({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
+  const still = useReducedMotion() ?? false;
+  return (
+    <motion.div
+      initial={still ? false : { opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+function Timeline() {
+  const ref = useRef<HTMLOListElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 70%", "end 60%"] });
+  const fill = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+  return (
+    <ol ref={ref} className="relative mx-auto max-w-4xl">
+      {/* the line, filling as you scroll */}
+      <span aria-hidden className="absolute bottom-0 left-[1.1rem] top-0 w-px bg-espresso/15 md:left-1/2" />
+      <motion.span
+        aria-hidden
+        style={{ height: fill }}
+        className="absolute left-[1.1rem] top-0 w-px bg-terracotta md:left-1/2"
+      />
+      {milestones.map((m, i) => {
+        const right = i % 2 === 1;
+        return (
+          <li key={m.year} className="relative grid pb-16 pl-12 last:pb-0 md:grid-cols-2 md:gap-16 md:pl-0">
+            <span
+              aria-hidden
+              className="absolute left-[1.1rem] top-2 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-terracotta bg-[#f3ebdf] md:left-1/2"
+            />
+            <Reveal className={right ? "md:col-start-2" : "md:text-right"}>
+              <p className="font-display text-5xl font-light text-terracotta">{m.year}</p>
+              <h3 className="mt-2 font-display text-2xl text-espresso">{m.title}</h3>
+              <p className={`mt-2 max-w-sm font-body text-sm leading-relaxed text-warm-charcoal/80 ${right ? "" : "md:ml-auto"}`}>
+                {m.text}
+              </p>
+            </Reveal>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ParallaxImage({ src, alt }: { src: string; alt: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion() ?? false;
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const y = useTransform(scrollYProgress, [0, 1], still ? ["0%", "0%"] : ["-8%", "8%"]);
+  return (
+    <div ref={ref} className="relative h-[26rem] overflow-hidden rounded-3xl sm:h-[34rem]">
+      <motion.img style={{ y, scale: 1.18 }} src={src} alt={alt} className="h-full w-full object-cover" />
+    </div>
+  );
+}
 
 export default function AboutPage() {
   return (
     <Layout>
-      {/* Hero */}
-      <section className="relative pt-32 pb-20 bg-espresso overflow-hidden">
-        <div className="absolute inset-0 opacity-30">
-          <img
-            src="https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=1920&q=80"
-            alt="About background"
-            className="w-full h-full object-cover"
+      <PageHeader
+        eyebrow="About us"
+        title={[words("Our *story,*"), words("so far.")]}
+        intro="A garage roaster that grew into a neighbourhood café — still run by the people who started it."
+      />
+
+      {/* intro */}
+      <section data-nav="light" className="bg-[#f3ebdf] py-24 md:py-32">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-2">
+          <Reveal>
+            <Eyebrow>Where it started</Eyebrow>
+            <p className="font-display text-3xl font-light leading-snug text-espresso sm:text-4xl">
+              “I grew up between coffee trees. I wanted a place where people could taste what my grandfather tasted —
+              <em className="text-terracotta"> fresh, honest, and roasted with care.</em>”
+            </p>
+            <p className="mt-6 font-body text-sm uppercase tracking-[0.2em] text-espresso/55">Maria Santos, founder</p>
+          </Reveal>
+          <ParallaxImage
+            src="https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?w=1200&q=80"
+            alt="The café's seating area in warm afternoon light"
           />
         </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="font-body text-caramel text-sm tracking-[0.3em] uppercase mb-4"
-          >
-            Our Story
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-cream"
-          >
-            A Labor of Love
-          </motion.h1>
-        </div>
       </section>
 
-      {/* Origin Story */}
-      <section className="py-24 md:py-32 bg-cream">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <ScrollReveal>
-              <div className="relative">
-                <img
-                  src="https://images.unsplash.com/photo-1453614512568-c4024d13c247?w=800&q=80"
-                  alt="Our story"
-                  className="rounded-2xl w-full h-[600px] object-cover"
-                />
-                <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-caramel/20 rounded-full blur-3xl" />
-              </div>
-            </ScrollReveal>
-
-            <div>
-              <ScrollReveal>
-                <p className="font-body text-terracotta text-sm tracking-[0.3em] uppercase mb-4">
-                  How It All Began
-                </p>
-                <h2 className="font-display text-3xl md:text-4xl font-semibold text-espresso mb-6">
-                  From a Dream to Your Daily Ritual
-                </h2>
-              </ScrollReveal>
-
-              <ScrollReveal delay={0.1}>
-                <div className="space-y-6 font-body text-warm-charcoal/80 text-lg leading-relaxed">
-                  <p>
-                    Aroma Haven was born in 2018 from a simple belief: that a great cup of coffee 
-                    can transform an ordinary moment into something extraordinary.
-                  </p>
-                  <p>
-                    Our founder, Maria Santos, grew up on her family's coffee farm in the Colombian 
-                    highlands. She learned to taste the story in every bean—the soil, the rainfall, 
-                    the careful hands that harvested it. When she moved to California, she missed 
-                    that connection to coffee's origins.
-                  </p>
-                  <p>
-                    So she created Aroma Haven: a place where every cup carries a story, where 
-                    strangers become friends, and where the aroma of fresh espresso welcomes 
-                    you home.
-                  </p>
-                </div>
-              </ScrollReveal>
-
-              <ScrollReveal delay={0.2}>
-                <blockquote className="mt-8 border-l-4 border-caramel pl-6">
-                  <p className="font-display text-xl italic text-espresso">
-                    "Coffee is more than a beverage—it's a bridge between cultures, 
-                    a moment of peace in a busy day, and a reason to gather."
-                  </p>
-                  <footer className="mt-4 font-body text-sm text-warm-charcoal">
-                    — Maria Santos, Founder
-                  </footer>
-                </blockquote>
-              </ScrollReveal>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Values */}
-      <section className="py-24 md:py-32 bg-caramel/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <p className="font-body text-terracotta text-sm tracking-[0.3em] uppercase mb-4">
-                What We Stand For
-              </p>
-              <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-espresso">
-                Our Values
-              </h2>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {values.map((value, index) => (
-              <ScrollReveal key={value.title} delay={index * 0.1}>
-                <div className="bg-white rounded-2xl p-8 text-center hover:shadow-lg transition-shadow">
-                  <div className="w-16 h-16 rounded-full bg-terracotta/10 flex items-center justify-center mx-auto mb-6">
-                    <value.icon className="h-8 w-8 text-terracotta" />
-                  </div>
-                  <h3 className="font-display text-xl font-semibold text-espresso mb-3">
-                    {value.title}
-                  </h3>
-                  <p className="font-body text-warm-charcoal/70">
-                    {value.description}
-                  </p>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Team */}
-      <section className="py-24 md:py-32 bg-cream">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <p className="font-body text-terracotta text-sm tracking-[0.3em] uppercase mb-4">
-                The People Behind the Brew
-              </p>
-              <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-espresso">
-                Meet Our Team
-              </h2>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-            {team.map((member, index) => (
-              <ScrollReveal key={member.name} delay={index * 0.15}>
-                <motion.div
-                  whileHover={{ y: -8 }}
-                  className="group text-center"
-                >
-                  <div className="relative mb-6 overflow-hidden rounded-2xl">
-                    <img
-                      src={member.image}
-                      alt={member.name}
-                      className="w-full h-[400px] object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-espresso/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </div>
-                  <h3 className="font-display text-xl font-semibold text-espresso mb-1">
-                    {member.name}
-                  </h3>
-                  <p className="font-body text-terracotta font-medium mb-3">{member.role}</p>
-                  <p className="font-body text-warm-charcoal/70 text-sm">{member.bio}</p>
-                </motion.div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Sustainability */}
-      <section className="py-24 md:py-32 bg-espresso relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-caramel/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-terracotta/10 rounded-full blur-3xl" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <ScrollReveal>
-                <p className="font-body text-caramel text-sm tracking-[0.3em] uppercase mb-4">
-                  Our Commitment
-                </p>
-                <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-cream mb-6">
-                  Sustainability at Heart
-                </h2>
-              </ScrollReveal>
-
-              <ScrollReveal delay={0.1}>
-                <div className="space-y-6 font-body text-cream/80 text-lg leading-relaxed">
-                  <p>
-                    We believe that great coffee and environmental responsibility go hand in hand. 
-                    Every decision we make considers our impact on the planet.
-                  </p>
-                  <ul className="space-y-4">
-                    <li className="flex items-start gap-3">
-                      <Leaf className="h-6 w-6 text-caramel mt-1 flex-shrink-0" />
-                      <span>100% compostable cups, lids, and straws</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Leaf className="h-6 w-6 text-caramel mt-1 flex-shrink-0" />
-                      <span>Direct trade relationships with coffee farmers</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Leaf className="h-6 w-6 text-caramel mt-1 flex-shrink-0" />
-                      <span>Local sourcing for produce within 50 miles</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <Leaf className="h-6 w-6 text-caramel mt-1 flex-shrink-0" />
-                      <span>Solar-powered roasting facility</span>
-                    </li>
-                  </ul>
-                </div>
-              </ScrollReveal>
-
-              <ScrollReveal delay={0.2}>
-                <div className="mt-8">
-                  <Link to="/contact">
-                    <Button
-                      className="bg-caramel hover:bg-caramel/90 text-espresso font-body font-semibold px-8 rounded-full transition-transform hover:scale-[0.98]"
-                    >
-                      Learn More About Our Practices
-                    </Button>
-                  </Link>
-                </div>
-              </ScrollReveal>
-            </div>
-
-            <ScrollReveal delay={0.2}>
-              <div className="relative">
-                <img
-                  src="https://images.unsplash.com/photo-1447933601403-0c6688de566e?w=800&q=80"
-                  alt="Coffee beans"
-                  className="rounded-2xl w-full h-[500px] object-cover"
-                />
-              </div>
-            </ScrollReveal>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-24 md:py-32 bg-cream">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <ScrollReveal>
-            <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-espresso mb-6">
-              Come Experience<br />Our Story
+      {/* timeline */}
+      <section data-nav="light" className="bg-[#f3ebdf] pb-24 md:pb-32">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="mb-16 text-center">
+            <Eyebrow>Milestones</Eyebrow>
+            <h2 className="font-display text-4xl font-light tracking-[-0.02em] text-espresso sm:text-6xl">
+              Nine years, <em className="text-terracotta">one bean at a time.</em>
             </h2>
-            <p className="font-body text-warm-charcoal/70 text-lg mb-10 max-w-2xl mx-auto">
-              We'd love to welcome you to Aroma Haven. Whether it's your first visit or your hundredth, 
-              there's always a warm cup and a friendly smile waiting for you.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/gallery">
-                <Button
-                  className="bg-terracotta hover:bg-terracotta/90 text-cream font-body font-semibold px-8 rounded-full transition-transform hover:scale-[0.98]"
-                >
-                  View Gallery
-                </Button>
-              </Link>
-              <Link to="/contact">
-                <Button
-                  variant="outline"
-                  className="border-espresso text-espresso hover:bg-espresso/5 font-body font-semibold px-8 rounded-full"
-                >
-                  Get In Touch
-                </Button>
-              </Link>
+          </div>
+          <Timeline />
+        </div>
+      </section>
+
+      {/* values */}
+      <section data-nav="dark" className="hero-grain relative bg-[#140b07] py-24 text-cream md:py-32">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <Reveal className="mb-14 max-w-2xl">
+            <Eyebrow dark>What we believe</Eyebrow>
+            <h2 className="font-display text-4xl font-light tracking-[-0.02em] sm:text-6xl">
+              Four rules we <em className="text-caramel">don't bend.</em>
+            </h2>
+          </Reveal>
+          <div className="grid gap-px overflow-hidden rounded-3xl border border-cream/10 bg-cream/10 sm:grid-cols-2 lg:grid-cols-4">
+            {values.map((v, i) => (
+              <Reveal key={v.title} delay={i * 0.08} className="h-full">
+                <div className="group h-full bg-[#140b07] p-8 transition-colors hover:bg-[#1d110b]">
+                  <span className="font-display text-5xl font-light text-caramel/40 transition-colors group-hover:text-caramel">
+                    0{i + 1}
+                  </span>
+                  <h3 className="mt-8 font-display text-2xl">{v.title}</h3>
+                  <p className="mt-3 font-body text-sm leading-relaxed text-cream/60">{v.text}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* team */}
+      <section data-nav="light" className="bg-[#f3ebdf] py-24 md:py-32">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <Reveal className="mb-14 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <Eyebrow>The people</Eyebrow>
+              <h2 className="font-display text-4xl font-light tracking-[-0.02em] text-espresso sm:text-6xl">
+                Behind the <em className="text-terracotta">bar.</em>
+              </h2>
             </div>
-          </ScrollReveal>
+          </Reveal>
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
+            {team.map((p, i) => (
+              <Reveal key={p.name} delay={i * 0.1}>
+                <figure className="group">
+                  <div className="overflow-hidden rounded-3xl">
+                    <img
+                      src={p.image}
+                      alt={p.name}
+                      loading="lazy"
+                      className="aspect-[4/5] w-full object-cover grayscale transition-all duration-700 group-hover:scale-105 group-hover:grayscale-0"
+                    />
+                  </div>
+                  <figcaption className="mt-5">
+                    <p className="font-body text-[10px] uppercase tracking-[0.28em] text-terracotta">{p.role}</p>
+                    <p className="mt-1 font-display text-3xl font-light text-espresso">{p.name}</p>
+                    <p className="mt-2 font-body text-sm leading-relaxed text-warm-charcoal/80">{p.bio}</p>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* sustainability */}
+      <section data-nav="dark" className="hero-grain relative bg-[#140b07] py-24 text-cream md:py-32">
+        <div className="mx-auto grid max-w-7xl gap-14 px-5 sm:px-8 lg:grid-cols-[1fr_1.4fr]">
+          <Reveal>
+            <Eyebrow dark>Sustainability</Eyebrow>
+            <h2 className="font-display text-4xl font-light tracking-[-0.02em] sm:text-5xl">
+              Good coffee shouldn't cost the <em className="text-caramel">earth.</em>
+            </h2>
+            <Link
+              to="/contact"
+              className="group mt-10 inline-flex items-center gap-3 rounded-full bg-caramel py-3 pl-6 pr-3 font-body text-sm font-semibold text-espresso transition-colors hover:bg-cream"
+            >
+              Come and see for yourself
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-espresso text-cream transition-transform duration-300 group-hover:-rotate-45">
+                <ArrowRight className="h-4 w-4" />
+              </span>
+            </Link>
+          </Reveal>
+          <dl className="grid gap-x-10 sm:grid-cols-2">
+            {commitments.map(([n, label], i) => (
+              <Reveal key={label} delay={i * 0.08}>
+                <div className="border-t border-cream/15 py-7">
+                  <dt className="sr-only">{label}</dt>
+                  <dd className="font-display text-6xl font-light text-cream">{n}</dd>
+                  <dd className="mt-2 font-body text-sm text-cream/55">{label}</dd>
+                </div>
+              </Reveal>
+            ))}
+          </dl>
         </div>
       </section>
     </Layout>

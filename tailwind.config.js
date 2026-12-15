@@ -18,6 +18,11 @@ module.exports = {
   	},
   	extend: {
   		colors: {
+  			espresso: '#2C1810',
+  			caramel: '#D4A574',
+  			cream: '#FAF7F2',
+  			terracotta: '#C85A3E',
+  			'warm-charcoal': '#5A4A42',
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
